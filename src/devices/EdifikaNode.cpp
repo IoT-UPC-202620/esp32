@@ -24,14 +24,17 @@ EdifikaNode::EdifikaNode()
       presenceSensor(ULTRASONIC_TRIGGER_PIN, ULTRASONIC_ECHO_PIN, this),
       statusDisplay(OLED_I2C_ADDRESS, OLED_WIDTH, OLED_HEIGHT),
       identity(DEVICE_ID_OVERRIDE),
+      roomIdentity(DEVICE_ID_OVERRIDE, ROOM_NODE_SUFFIX),
       wifiDriver(Secrets::WIFI_SSID, Secrets::WIFI_PASSWORD),
-      edgeGateway(wifiDriver, wifiDriver.getNetworkSocket(), Secrets::MQTT_BROKER_HOST, Secrets::MQTT_BROKER_PORT, identity.deviceId()),
+      edgeGateway(wifiDriver, wifiDriver.getNetworkSocket(), Secrets::MQTT_BROKER_HOST, Secrets::MQTT_BROKER_PORT,
+                  identity.deviceId(), roomIdentity.deviceId()),
       doorPresentation(ACCESS_RESULT_TIMEOUT_IN_MILLISECONDS, DECISION_FEEDBACK_IN_MILLISECONDS),
       presenceLight(PRESENCE_DISTANCE_IN_CENTIMETERS, PRESENCE_REQUIRED_HITS, PRESENCE_HOLD_IN_MILLISECONDS),
+      enrollmentOwner(LogicalNode::Entrance),
       lockOpenedTimestamp(0),
       lockOpenDurationInMilliseconds(LOCK_OPEN_DURATION_IN_MILLISECONDS),
-      lastHeartbeatTimestamp(0),
-      lastAnnounceTimestamp(0),
+      lastHeartbeatTimestamp{0, 0},
+      lastAnnounceTimestamp{0, 0},
       brokerSessionWasActive(false),
       lastReadingsTimestamp(0),
       lastRenderTimestamp(0),
@@ -72,9 +75,10 @@ void EdifikaNode::begin() {
     statusDisplay.setMessage("Iniciando...");
     statusDisplay.handle(OledDisplay::SHOW_MESSAGE_COMMAND);
 
-    // Every node boots unadopted: inert until the gateway answers with `mode`
-    Serial.printf("Nodo %s  MAC %s  codigo %s\n", identity.deviceId(), identity.mac(), identity.pairingCode());
-    doorPresentation.requireRegistration(identity.pairingCode());
+    // Both logical nodes boot unadopted: inert until the gateway answers each one with `mode`
+    Serial.printf("Nodo entrada %s  MAC %s  codigo %s\n", identity.deviceId(), identity.mac(), identity.pairingCode());
+    Serial.printf("Nodo sala    %s  MAC %s  codigo %s\n", roomIdentity.deviceId(), roomIdentity.mac(), roomIdentity.pairingCode());
+    syncRegistration();
 
     Serial.printf("Conectando a Wi-Fi \"%s\"...\n", Secrets::WIFI_SSID);
     wifiDriver.connect();                 // asynchronous; maintainNetwork() follows it up
@@ -85,7 +89,8 @@ void EdifikaNode::begin() {
     appendSensorToScheduler(this, DEVICE_TICK_EVENT_IDENTIFIER);
     appendSensorToScheduler(&climateSensor, Sensor::MEASURE_DATA_REQUESTED_EVENT_IDENTIFIER);
     appendSensorToScheduler(&presenceSensor, Sensor::MEASURE_DATA_REQUESTED_EVENT_IDENTIFIER);
-    initializeAsynchronousEngine();
+    // Two logical nodes double announces and heartbeats on every new session
+    initializeAsynchronousEngine(TELEMETRY_QUEUE_LENGTH);
 }
 
 void EdifikaNode::on(Event event) {
@@ -126,11 +131,27 @@ void EdifikaNode::processQueuedTelemetryData(const TelemetryPackage* rawQueueIte
     }
 }
 
-void EdifikaNode::enqueueNodeMessage(NodeMessage* nodeMessage) const {
+void EdifikaNode::enqueueNodeMessage(NodeMessage* nodeMessage, LogicalNode origin) const {
+    nodeMessage->setOrigin(identityOf(origin).deviceId());
     TelemetryPackage* telemetryPackage = nodeMessage;
     if (!enqueueTelemetryPayload(&telemetryPackage)) {
         delete telemetryPackage;   // queue full: the network worker is behind, drop it
     }
+}
+
+const NodeIdentity& EdifikaNode::identityOf(LogicalNode node) const {
+    return node == LogicalNode::Room ? roomIdentity : identity;
+}
+
+void EdifikaNode::syncRegistration() {
+    char pending[48] = "";
+    if (!routing.allRegistered()) {
+        // e.g. "Sin registrar\nE 1234  S 5678"; an adopted node shows "ok" instead of its code
+        snprintf(pending, sizeof(pending), "Sin registrar\nE %s  S %s",
+                 routing.isRegistered(LogicalNode::Entrance) ? "ok" : identity.pairingCode(),
+                 routing.isRegistered(LogicalNode::Room) ? "ok" : roomIdentity.pairingCode());
+    }
+    doorPresentation.setRegistration(routing.canReportData(), pending);
 }
 
 // ---------------- event reactions ----------------
@@ -146,7 +167,8 @@ void EdifikaNode::onCardDetected() {
     // Enrollment mode: the card is reported for registration; no access is evaluated
     // and the lock stays closed (the beep comes from the presentation frame)
     if (doorPresentation.onEnrollmentCard(millis())) {
-        enqueueNodeMessage(new EnrollmentReadMessage(accessCardReader.getCompactUid()));
+        // Reported by the node whose enrollment window is open, which is the one the cloud expects
+        enqueueNodeMessage(new EnrollmentReadMessage(accessCardReader.getCompactUid()), enrollmentOwner);
         statusDisplay.setDetectedCard(accessCardReader.getUid(), accessCardReader.getCardType());
         Serial.println("Tarjeta capturada en modo registro");
         return;
@@ -157,7 +179,10 @@ void EdifikaNode::onCardDetected() {
     }
 
     beep(150);
-    enqueueNodeMessage(new AccessAttemptMessage(accessCardReader.getCompactUid()));
+    // Free room: the entrance evaluates the card; reserved room: the room's whitelist does
+    LogicalNode owner = routing.dataOwner();
+    Serial.printf("Intento de acceso como %s\n", identityOf(owner).deviceId());
+    enqueueNodeMessage(new AccessAttemptMessage(accessCardReader.getCompactUid()), owner);
     if (UNLOCK_ON_ANY_CARD) {
         unlockDoor(LOCK_OPEN_DURATION_IN_MILLISECONDS);
     }
@@ -227,6 +252,15 @@ void EdifikaNode::processRemoteCommands() {
         bool hasCommandId = (cmd.commandId[0] != '\0');
         const char* ackStatus = "OK";
         const char* ackDetail = "";
+        LogicalNode source = cmd.sourceNode == 1 ? LogicalNode::Room : LogicalNode::Entrance;
+
+        if (!NodeRouting::accepts(source, cmd.type)) {
+            // The RGB LED belongs to the room: the entrance node has none
+            if (hasCommandId) {
+                enqueueNodeMessage(new CommandAckMessage(cmd.commandId, "FAILED", "no rgb on entrance"), source);
+            }
+            continue;
+        }
 
         switch (cmd.type) {
             case NodeCommandType::AccessResult:
@@ -234,9 +268,23 @@ void EdifikaNode::processRemoteCommands() {
                 break;
 
             case NodeCommandType::Mode: {
-                bool wasRegistered = doorPresentation.isRegistered();
-                doorPresentation.onMode(cmd.mode, cmd.hasColor, cmd.color);
-                if (!wasRegistered) Serial.println("Nodo adoptado por el gateway");
+                bool wasRegistered = routing.isRegistered(source);
+                routing.onAdopted(source);
+                if (source == LogicalNode::Room) {
+                    // Only the room is reservable: its mode drives the LED and who speaks for the board
+                    bool wasReserved = routing.isRoomReserved();
+                    routing.onRoomMode(cmd.mode);
+                    doorPresentation.onMode(cmd.mode, cmd.hasColor, cmd.color);
+                    if (wasReserved != routing.isRoomReserved()) {
+                        Serial.printf("Sala %s: la placa publica como %s\n",
+                                      routing.isRoomReserved() ? "RESERVADA" : "libre",
+                                      identityOf(routing.dataOwner()).deviceId());
+                    }
+                } else if (cmd.mode == DoorMode::Reserved) {
+                    Serial.println("La entrada no es reservable: modo RESERVED ignorado");
+                }
+                syncRegistration();
+                if (!wasRegistered) Serial.printf("Nodo %s adoptado por el gateway\n", identityOf(source).deviceId());
                 break;
             }
 
@@ -301,6 +349,7 @@ void EdifikaNode::processRemoteCommands() {
                     ackStatus = "FAILED";
                     ackDetail = "maintenance";
                 } else {
+                    if (cmd.active) enrollmentOwner = source;
                     Serial.println(cmd.active ? "Modo registro activado" : "Modo registro desactivado");
                 }
                 break;
@@ -317,7 +366,7 @@ void EdifikaNode::processRemoteCommands() {
         }
 
         if (hasCommandId) {
-            enqueueNodeMessage(new CommandAckMessage(cmd.commandId, ackStatus, ackDetail));
+            enqueueNodeMessage(new CommandAckMessage(cmd.commandId, ackStatus, ackDetail), source);
         }
     }
 }
@@ -326,17 +375,24 @@ void EdifikaNode::updateAnnounce(bool sessionActive, bool sessionJustStarted) {
     if (!sessionActive) return;
     // Always on a new broker session (the gateway answers an adopted node with `mode`),
     // and every minute while the node is still waiting to be adopted
+    // Each logical node announces itself, so the admin adopts both from the discovery list
     unsigned long now = millis();
-    unsigned long sinceLast = now - lastAnnounceTimestamp;
-    bool dueBySession = sessionJustStarted
-        && (lastAnnounceTimestamp == 0 || sinceLast >= MIN_HEARTBEAT_GAP_IN_MILLISECONDS);
-    bool dueByPeriod = !doorPresentation.isRegistered()
-        && (lastAnnounceTimestamp == 0 || sinceLast >= ANNOUNCE_INTERVAL_IN_MILLISECONDS);
-    if (!dueBySession && !dueByPeriod) return;
-    lastAnnounceTimestamp = now;
-    enqueueNodeMessage(new AnnounceMessage(identity.deviceId(), identity.mac(), FIRMWARE_VERSION, DEVICE_MODEL,
-                                           identity.pairingCode(), accessCardReader.isConnected(),
-                                           WiFi.localIP().toString().c_str(), WiFi.RSSI()));
+    for (uint8_t i = 0; i < LOGICAL_NODE_COUNT; ++i) {
+        LogicalNode node = static_cast<LogicalNode>(i);
+        unsigned long sinceLast = now - lastAnnounceTimestamp[i];
+        bool dueBySession = sessionJustStarted
+            && (lastAnnounceTimestamp[i] == 0 || sinceLast >= MIN_HEARTBEAT_GAP_IN_MILLISECONDS);
+        bool dueByPeriod = !routing.isRegistered(node)
+            && (lastAnnounceTimestamp[i] == 0 || sinceLast >= ANNOUNCE_INTERVAL_IN_MILLISECONDS);
+        if (!dueBySession && !dueByPeriod) continue;
+        lastAnnounceTimestamp[i] = now;
+        const NodeIdentity& nodeIdentity = identityOf(node);
+        enqueueNodeMessage(new AnnounceMessage(nodeIdentity.deviceId(), nodeIdentity.mac(), FIRMWARE_VERSION,
+                                               node == LogicalNode::Room ? ROOM_DEVICE_MODEL : DEVICE_MODEL,
+                                               nodeIdentity.pairingCode(), accessCardReader.isConnected(),
+                                               WiFi.localIP().toString().c_str(), WiFi.RSSI()),
+                           node);
+    }
 }
 
 void EdifikaNode::updateHeartbeat(bool sessionActive, bool sessionJustStarted) {
@@ -346,30 +402,42 @@ void EdifikaNode::updateHeartbeat(bool sessionActive, bool sessionJustStarted) {
     // gateway can re-send the latest door mode without waiting for the next period
     // isSessionActive() also reads false while the session mutex is busy, so an early
     // heartbeat is still spaced by MIN_HEARTBEAT_GAP_IN_MILLISECONDS
+    // Both nodes keep their heartbeat even while the other one speaks for the board,
+    // so neither is ever marked offline. Only the room can be RESERVED
     unsigned long now = millis();
-    unsigned long sinceLast = now - lastHeartbeatTimestamp;
-    bool dueByPeriod = lastHeartbeatTimestamp == 0 || sinceLast >= HEARTBEAT_INTERVAL_IN_MILLISECONDS;
-    bool dueBySession = sessionJustStarted && sinceLast >= MIN_HEARTBEAT_GAP_IN_MILLISECONDS;
-    if (!dueByPeriod && !dueBySession) return;
-    lastHeartbeatTimestamp = now;
+    for (uint8_t i = 0; i < LOGICAL_NODE_COUNT; ++i) {
+        LogicalNode node = static_cast<LogicalNode>(i);
+        unsigned long sinceLast = now - lastHeartbeatTimestamp[i];
+        bool dueByPeriod = lastHeartbeatTimestamp[i] == 0 || sinceLast >= HEARTBEAT_INTERVAL_IN_MILLISECONDS;
+        bool dueBySession = sessionJustStarted && sinceLast >= MIN_HEARTBEAT_GAP_IN_MILLISECONDS;
+        if (!dueByPeriod && !dueBySession) continue;
+        lastHeartbeatTimestamp[i] = now;
 
-    bool reserved = doorPresentation.mode() == DoorMode::Reserved;
-    char ledColor[8] = "";
-    if (reserved) CommandParser::formatHexColor(doorPresentation.reservedLedColor(), ledColor);
-    enqueueNodeMessage(new HeartbeatMessage(identity.deviceId(), FIRMWARE_VERSION,
-                                            reserved ? "RESERVED" : "FREE_ACCESS", ledColor));
+        bool reserved = node == LogicalNode::Room && routing.isRoomReserved();
+        char ledColor[8] = "";
+        if (reserved) CommandParser::formatHexColor(doorPresentation.reservedLedColor(), ledColor);
+        enqueueNodeMessage(new HeartbeatMessage(identityOf(node).deviceId(), FIRMWARE_VERSION,
+                                                reserved ? "RESERVED" : "FREE_ACCESS", ledColor),
+                           node);
+    }
 }
 
 void EdifikaNode::updateReadings() {
     // An unadopted node is inert: no telemetry until the gateway adopts it
-    if (!climateAvailable || !doorPresentation.isRegistered() || !edgeGateway.isSessionActive()) return;
+    // Readings belong to whichever node speaks for the board (the room while it is reserved)
+    if (!climateAvailable || !routing.canReportData() || !edgeGateway.isSessionActive()) return;
     unsigned long now = millis();
     if (lastReadingsTimestamp != 0 && now - lastReadingsTimestamp < READINGS_INTERVAL_IN_MILLISECONDS) return;
     lastReadingsTimestamp = now;
     float temperature = climateSensor.getTemperatureInCelsius();
     float humidity = climateSensor.getRelativeHumidityInPercentage();
-    enqueueNodeMessage(new SensorReadingMessage("temperature", temperature, "°C"));
-    enqueueNodeMessage(new SensorReadingMessage("humidity", humidity, "%"));
+    LogicalNode owner = routing.dataOwner();
+    enqueueNodeMessage(new SensorReadingMessage("temperature", temperature, "°C"), owner);
+    enqueueNodeMessage(new SensorReadingMessage("humidity", humidity, "%"), owner);
+    float distance = presenceSensor.getDistanceInCentimeters();
+    if (distance >= 0) {   // negative means no echo: nothing measured, nothing to report
+        enqueueNodeMessage(new SensorReadingMessage("ultrasonic", distance, "cm"), owner);
+    }
 }
 
 // ---------------- lock ----------------

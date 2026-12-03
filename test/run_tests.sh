@@ -18,6 +18,10 @@ if [ -f "src/devices/NodeIdentity.cpp" ]; then
     SRCS="$SRCS src/devices/NodeIdentity.cpp"
 fi
 
+if [ -f "src/devices/NodeRouting.cpp" ]; then
+    SRCS="$SRCS src/devices/NodeRouting.cpp"
+fi
+
 if [ -f "src/devices/PresenceLight.cpp" ]; then
     SRCS="$SRCS src/devices/PresenceLight.cpp"
 fi

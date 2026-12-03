@@ -116,6 +116,25 @@ Configuración:
   - Fila 3: se enciende cuando la humedad relativa es ≥ 70 %.
 - **Arranque:** el modo inicial es `FREE_ACCESS`. Al reconectar con el broker MQTT, el Edge Gateway envía automáticamente el comando `mode` correspondiente si hay una reserva activa.
 
+## Una placa, dos nodos (entrada + sala recreativa)
+
+La placa se presenta ante la plataforma como dos nodos lógicos que corren a la vez:
+
+| Nodo | Id | Qué controla |
+|---|---|---|
+| Entrada principal | `esp32-xxxxxx` | Puerta de acceso con tarjeta; siempre `FREE_ACCESS` |
+| Sala recreativa | `esp32-xxxxxx-r` (`ROOM_NODE_SUFFIX`) | Reservas y LED RGB |
+
+- Cada nodo se anuncia con su propio código de emparejamiento y se adopta por separado. La OLED muestra
+  `Sin registrar` con `E <código>  S <código>` (`ok` cuando ya está adoptado) hasta adoptar ambos.
+- **Sala libre:** la entrada publica todo (tarjetas en `access`, temperatura, humedad, ultrasonido, registro de tarjetas).
+- **Sala reservada** (`mode RESERVED` en el tópico de la sala): todo lo que sale de la placa se publica con el id
+  de la sala, así la nube valida las tarjetas contra la lista blanca de la reserva (titular + participantes).
+  Al volver a `FREE_ACCESS` la entrada retoma.
+- Los dos nodos envían su heartbeat siempre (ninguno aparece desconectado); los acks salen por el nodo que recibió
+  el comando y `rgb` enviado a la entrada se rechaza.
+- La lógica vive en `NodeRouting` (pura, con tests en `test/test_node_routing.cpp`).
+
 ## Registro del nodo en la nube
 
 Para dar de alta el gateway y el nodo en la plataforma cloud (`IoT Access Management` en el puerto 8089):

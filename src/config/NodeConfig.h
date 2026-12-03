@@ -82,6 +82,8 @@ constexpr unsigned long SPLASH_DURATION_IN_MILLISECONDS = 1500;
 // Periodo del timer de Device. Cada tick atiende un slot en round-robin,
 // con 4 slots (RFID, reloj del nodo, DHT, ultrasonico) cada uno se atiende cada 40 ms.
 constexpr unsigned long SAMPLING_INTERVAL_IN_MILLISECONDS = 10;
+// Mensajes en espera de publicarse (2 nodos: 2 announces + 2 heartbeats + 3 lecturas + acks)
+constexpr uint8_t TELEMETRY_QUEUE_LENGTH = 16;
 
 // ---------------- Red (Wi-Fi + MQTT con el Edge Gateway) ----------------
 // Credenciales y broker en Secrets.h. Topicos: edifika/v1/nodes/{deviceId}/{canal}
@@ -89,7 +91,12 @@ constexpr unsigned long SAMPLING_INTERVAL_IN_MILLISECONDS = 10;
 // para todas las placas. Fijarlo solo para una placa registrada antes del descubrimiento.
 constexpr const char* DEVICE_ID_OVERRIDE = "";
 constexpr const char* DEVICE_MODEL = "door-node";
-constexpr const char* FIRMWARE_VERSION = "v0.6.0";
+// La placa actua como dos nodos: la puerta de entrada ({deviceId}) y la sala recreativa
+// ({deviceId}{sufijo}). Cada uno se adopta por separado; mientras la sala esta RESERVADA
+// todo lo que publica la placa (tarjetas, lecturas) sale con el id de la sala
+constexpr const char* ROOM_NODE_SUFFIX = "-r";
+constexpr const char* ROOM_DEVICE_MODEL = "room-node";
+constexpr const char* FIRMWARE_VERSION = "v0.7.0";
 // El nodo se anuncia al conectarse y, mientras no este adoptado, cada minuto
 constexpr unsigned long ANNOUNCE_INTERVAL_IN_MILLISECONDS = 60000;
 constexpr unsigned long HEARTBEAT_INTERVAL_IN_MILLISECONDS = 10000;

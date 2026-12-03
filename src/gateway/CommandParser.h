@@ -74,6 +74,7 @@ struct NodeCommand {
     bool active;                     ///< alert.active, maintenance.active.
     uint32_t epochSeconds;           ///< time_sync.epoch.
     char error[32];                  ///< Error details if Invalid: "invalid json", "invalid color", "missing params".
+    uint8_t sourceNode;              ///< Logical node whose topic carried it (0 = primary); set by the MQTT client.
 };
 
 namespace CommandParser {

@@ -30,6 +30,7 @@ DoorPresentation::DoorPresentation(uint32_t accessResultTimeoutInMilliseconds, u
       enrollStartedTimestamp(0),
       enrollDurationInMilliseconds(0),
       registered(true),
+      pairingHintActive(false),
       identifying(false),
       identifyStartedTimestamp(0),
       identifyDurationInMilliseconds(0)
@@ -166,6 +167,13 @@ bool DoorPresentation::isRegistered() const {
     return registered;
 }
 
+void DoorPresentation::setRegistration(bool isRegistered, const char* pendingHeadline) {
+    registered = isRegistered;
+    const char* text = pendingHeadline != nullptr ? pendingHeadline : "";
+    pairingHintActive = text[0] != '\0';
+    snprintf(unregisteredHeadline, sizeof(unregisteredHeadline), "%s", pairingHintActive ? text : "Sin registrar");
+}
+
 void DoorPresentation::onIdentify(uint32_t durationInMilliseconds, uint32_t nowInMilliseconds) {
     identifying = true;
     identifyStartedTimestamp = nowInMilliseconds;
@@ -240,6 +248,8 @@ PresentationFrame DoorPresentation::tick(uint32_t nowInMilliseconds) {
     } else { // Idle
         if (doorMode == DoorMode::Reserved) {
             frame.headline = "RESERVADO";
+        } else if (pairingHintActive) {
+            frame.headline = unregisteredHeadline;
         } else {
             frame.headline = nullptr;
         }
