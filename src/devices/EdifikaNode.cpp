@@ -434,10 +434,8 @@ void EdifikaNode::updateReadings() {
     LogicalNode owner = routing.dataOwner();
     enqueueNodeMessage(new SensorReadingMessage("temperature", temperature, "°C"), owner);
     enqueueNodeMessage(new SensorReadingMessage("humidity", humidity, "%"), owner);
-    float distance = presenceSensor.getDistanceInCentimeters();
-    if (distance >= 0) {   // negative means no echo: nothing measured, nothing to report
-        enqueueNodeMessage(new SensorReadingMessage("ultrasonic", distance, "cm"), owner);
-    }
+    // The HC-SR04 distance is not published: the edge reads `ultrasonic` as a water tank
+    // level and a presence distance would raise false `water_level_critical` alerts
 }
 
 // ---------------- lock ----------------

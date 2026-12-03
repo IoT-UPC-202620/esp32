@@ -127,7 +127,7 @@ La placa se presenta ante la plataforma como dos nodos lógicos que corren a la 
 
 - Cada nodo se anuncia con su propio código de emparejamiento y se adopta por separado. La OLED muestra
   `Sin registrar` con `E <código>  S <código>` (`ok` cuando ya está adoptado) hasta adoptar ambos.
-- **Sala libre:** la entrada publica todo (tarjetas en `access`, temperatura, humedad, ultrasonido, registro de tarjetas).
+- **Sala libre:** la entrada publica todo (tarjetas en `access`, temperatura, humedad, registro de tarjetas; el ultrasonido solo maneja la luz de presencia).
 - **Sala reservada** (`mode RESERVED` en el tópico de la sala): todo lo que sale de la placa se publica con el id
   de la sala, así la nube valida las tarjetas contra la lista blanca de la reserva (titular + participantes).
   Al volver a `FREE_ACCESS` la entrada retoma.
