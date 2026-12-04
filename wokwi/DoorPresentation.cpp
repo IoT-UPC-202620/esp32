@@ -9,7 +9,7 @@
 
 namespace {
 constexpr RgbColor COLOR_WHITE{255, 255, 255};
-constexpr RgbColor COLOR_ENROLLMENT{0, 180, 255};   // cyan: distinct from any reservation colour
+constexpr RgbColor COLOR_ENROLLMENT{0, 180, 255};
 constexpr uint32_t IDENTIFY_BLINK_IN_MILLISECONDS = 250;
 } // namespace
 
@@ -30,6 +30,7 @@ DoorPresentation::DoorPresentation(uint32_t accessResultTimeoutInMilliseconds, u
       enrollStartedTimestamp(0),
       enrollDurationInMilliseconds(0),
       registered(true),
+      pairingHintActive(false),
       identifying(false),
       identifyStartedTimestamp(0),
       identifyDurationInMilliseconds(0)
@@ -84,7 +85,7 @@ bool DoorPresentation::onAccessResult(const NodeCommand& command, uint32_t nowIn
 }
 
 void DoorPresentation::onMode(DoorMode mode, bool hasColor, RgbColor color) {
-    registered = true;   // only an adopted node receives `mode`
+    registered = true;
     doorMode = mode;
     if (doorMode == DoorMode::Reserved) {
         if (hasColor) {
@@ -139,7 +140,6 @@ bool DoorPresentation::onEnrollmentCard(uint32_t nowInMilliseconds) {
     if (doorPhase != DoorPhase::Enrolling) {
         return false;
     }
-    // Feedback reuses the decision phase, but the lock never opens
     doorPhase = DoorPhase::ShowingDecision;
     decisionStartedTimestamp = nowInMilliseconds;
     lastDecisionGranted = false;
@@ -164,6 +164,13 @@ void DoorPresentation::requireRegistration(const char* pairingCode) {
 
 bool DoorPresentation::isRegistered() const {
     return registered;
+}
+
+void DoorPresentation::setRegistration(bool isRegistered, const char* pendingHeadline) {
+    registered = isRegistered;
+    const char* text = pendingHeadline != nullptr ? pendingHeadline : "";
+    pairingHintActive = text[0] != '\0';
+    snprintf(unregisteredHeadline, sizeof(unregisteredHeadline), "%s", pairingHintActive ? text : "Sin registrar");
 }
 
 void DoorPresentation::onIdentify(uint32_t durationInMilliseconds, uint32_t nowInMilliseconds) {
@@ -195,14 +202,12 @@ PresentationFrame DoorPresentation::tick(uint32_t nowInMilliseconds) {
             doorPhase = DoorPhase::Idle;
         }
     } else if (doorPhase == DoorPhase::Enrolling) {
-        // The window ends on the node too, even if the cancel never arrives
         if (nowInMilliseconds - enrollStartedTimestamp >= enrollDurationInMilliseconds) {
             doorPhase = DoorPhase::Idle;
         }
     }
 
     PresentationFrame frame{};
-    // One-shot actions
     frame.lockShouldOpen = pendingLockOpen;
     frame.lockDurationInMilliseconds = pendingLockDuration;
     frame.beep = pendingBeep;
@@ -213,10 +218,6 @@ PresentationFrame DoorPresentation::tick(uint32_t nowInMilliseconds) {
     pendingBeep = false;
     pendingBeepPattern = BuzzerPattern::Off;
 
-    // LED logic: the RGB LED is lit only while the door is RESERVED (and not in maintenance);
-    // in any other state it stays off and the OLED and buzzer carry the feedback
-    // Exception: enrollment mode lights it cyan so the admin sees which reader is listening
-    // Identify overrides everything: a white blink that is easy to spot among several boards
     if (identifying) {
         frame.ledOn = ((nowInMilliseconds - identifyStartedTimestamp) / IDENTIFY_BLINK_IN_MILLISECONDS) % 2 == 0;
         frame.ledColor = frame.ledOn ? COLOR_WHITE : RgbColor{0, 0, 0};
@@ -228,7 +229,6 @@ PresentationFrame DoorPresentation::tick(uint32_t nowInMilliseconds) {
         frame.ledColor = frame.ledOn ? reservedColor : RgbColor{0, 0, 0};
     }
 
-    // Headline logic
     if (!registered) {
         frame.headline = unregisteredHeadline;
     } else if (doorPhase == DoorPhase::Maintenance) {
@@ -237,9 +237,11 @@ PresentationFrame DoorPresentation::tick(uint32_t nowInMilliseconds) {
         frame.headline = "MODO REGISTRO";
     } else if (doorPhase == DoorPhase::WaitingDecision || doorPhase == DoorPhase::ShowingDecision) {
         frame.headline = customHeadline;
-    } else { // Idle
+    } else {
         if (doorMode == DoorMode::Reserved) {
             frame.headline = "RESERVADO";
+        } else if (pairingHintActive) {
+            frame.headline = unregisteredHeadline;
         } else {
             frame.headline = nullptr;
         }
