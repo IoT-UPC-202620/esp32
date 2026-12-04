@@ -47,7 +47,7 @@ private:
     static constexpr unsigned long RECONNECT_INTERVAL_IN_MILLISECONDS = 5000; ///< Back-off.
     static constexpr TickType_t MUTEX_TIMEOUT_TICKS = pdMS_TO_TICKS(1000); ///< Publish wait.
 
-    char commandsTopic[TOPIC_BUFFER_SIZE]; ///< `edifika/v1/nodes/{deviceId}/commands`.
+    char commandsTopic[TOPIC_BUFFER_SIZE]; ///< `{prefijo}/nodes/{deviceId}/commands`.
 
     void composeTopic(char* destination, const char* channel) const;
     void ensureBrokerSessionConnection();

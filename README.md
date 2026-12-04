@@ -58,7 +58,7 @@ principal guardados en `pin`.
 3. `DhtSensor` ← `MEASURE_DATA_REQUESTED_EVENT` → emite `DATA_READ_EVENT` (20) cuando cambia la lectura
 
 Al leer una tarjeta, el nodo emite un beep corto de lectura (150 ms), muestra `Validando...` en la OLED y
-publica el intento de acceso en `edifika/v1/nodes/{deviceId}/access`. El `loop()` se elimina: todo corre en
+publica el intento de acceso en `{prefijo}/nodes/{deviceId}/access`. El `loop()` se elimina: todo corre en
 las tareas FreeRTOS de `Device`.
 
 ## Conexión a internet (Wi-Fi + MQTT)
@@ -67,11 +67,11 @@ El nodo se conecta por Wi-Fi al broker MQTT (Mosquitto) del Edge Gateway y cumpl
 
 | Sentido | Tópico | Cuándo | Payload / Contenido |
 |---|---|---|---|
-| Nodo → Edge | `edifika/v1/nodes/{deviceId}/heartbeat` | Al iniciar cada sesión MQTT (arranque o reconexión) y luego **cada 10 s** | `{"v":"1","ts":"…","deviceId":"esp32-acc-01","fw":"v0.5.0","mode":"RESERVED","color":"#800080"}`. `mode`/`color` informan lo que muestra la puerta; si el gateway ve una diferencia con la configuración vigente reenvía `mode` (resincronización tras reinicio o reconexión) |
-| Nodo → Edge | `edifika/v1/nodes/{deviceId}/access` | Cada tarjeta leída | `{"v":"1","ts":"…","credentialType":"RFID","credential":"04A1B2C3"}` |
-| Nodo → Edge | `edifika/v1/nodes/{deviceId}/readings` | **Cada 10 s** con el último valor válido | `{"v":"1","ts":"…","sensor":"temperature","value":24.5,"unit":"°C"}` |
-| Nodo → Edge | `edifika/v1/nodes/{deviceId}/ack` | Respuesta obligatoria a cada comando con `commandId` | `{"v":"1","ts":"…","commandId":"…","status":"OK","detail":""}` (o `FAILED`) |
-| Edge → Nodo | `edifika/v1/nodes/{deviceId}/commands` | Órdenes del gateway | `access_result`, `mode`, `rgb`, `unlock`, `display`, `buzzer`, `alert`, `maintenance`, `time_sync` |
+| Nodo → Edge | `{prefijo}/nodes/{deviceId}/heartbeat` | Al iniciar cada sesión MQTT (arranque o reconexión) y luego **cada 10 s** | `{"v":"1","ts":"…","deviceId":"esp32-acc-01","fw":"v0.5.0","mode":"RESERVED","color":"#800080"}`. `mode`/`color` informan lo que muestra la puerta; si el gateway ve una diferencia con la configuración vigente reenvía `mode` (resincronización tras reinicio o reconexión) |
+| Nodo → Edge | `{prefijo}/nodes/{deviceId}/access` | Cada tarjeta leída | `{"v":"1","ts":"…","credentialType":"RFID","credential":"04A1B2C3"}` |
+| Nodo → Edge | `{prefijo}/nodes/{deviceId}/readings` | **Cada 10 s** con el último valor válido | `{"v":"1","ts":"…","sensor":"temperature","value":24.5,"unit":"°C"}` |
+| Nodo → Edge | `{prefijo}/nodes/{deviceId}/ack` | Respuesta obligatoria a cada comando con `commandId` | `{"v":"1","ts":"…","commandId":"…","status":"OK","detail":""}` (o `FAILED`) |
+| Edge → Nodo | `{prefijo}/nodes/{deviceId}/commands` | Órdenes del gateway | `access_result`, `mode`, `rgb`, `unlock`, `display`, `buzzer`, `alert`, `maintenance`, `time_sync` |
 
 Todos los mensajes llevan `"v":"1"` y `ts` en ISO-8601 UTC sincronizado por NTP; mientras el reloj no está
 sincronizado se envía `ts: null` en vez de una hora inventada.

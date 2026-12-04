@@ -4,11 +4,9 @@
  */
 
 #include "EdgeMqttGatewayClient.h"
+#include "../config/NodeConfig.h"
 #include <ArduinoJson.h>
 
-namespace {
-constexpr const char* TOPIC_PREFIX = "edifika/v1/nodes/";
-}
 
 EdgeMqttGatewayClient::EdgeMqttGatewayClient(ConnectivityDriver& transportDriver, Client& networkClient,
                                              const char* brokerHost, uint16_t brokerPort, const char* deviceId)
@@ -34,7 +32,7 @@ EdgeMqttGatewayClient::~EdgeMqttGatewayClient() {
 }
 
 void EdgeMqttGatewayClient::composeTopic(char* destination, const char* channel) const {
-    snprintf(destination, TOPIC_BUFFER_SIZE, "%s%s/%s", TOPIC_PREFIX, clientIdentifier, channel);
+    snprintf(destination, TOPIC_BUFFER_SIZE, "%s/nodes/%s/%s", NodeConfig::MQTT_TOPIC_PREFIX, clientIdentifier, channel);
 }
 
 void EdgeMqttGatewayClient::maintainSession() {
