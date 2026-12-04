@@ -89,7 +89,7 @@ constexpr unsigned long SAMPLING_INTERVAL_IN_MILLISECONDS = 10;
 // para todas las placas. Fijarlo solo para una placa registrada antes del descubrimiento.
 constexpr const char* DEVICE_ID_OVERRIDE = "";
 constexpr const char* DEVICE_MODEL = "door-node";
-constexpr const char* FIRMWARE_VERSION = "v0.6.0";
+constexpr const char* FIRMWARE_VERSION = "v0.7.0";
 // El nodo se anuncia al conectarse y, mientras no este adoptado, cada minuto
 constexpr unsigned long ANNOUNCE_INTERVAL_IN_MILLISECONDS = 60000;
 constexpr unsigned long HEARTBEAT_INTERVAL_IN_MILLISECONDS = 10000;

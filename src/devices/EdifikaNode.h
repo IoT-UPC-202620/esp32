@@ -70,6 +70,7 @@ private:
     bool climateAvailable; ///< `false` until the first DHT reading arrives.
     unsigned long lastPresenceLogTimestamp; ///< When the distance was last printed (debug).
     uint32_t distanceReadingsSinceLog; ///< Distance events received since the last debug print.
+    int8_t lastReportedLightState; ///< Last presence lights state sent to the gateway: -1 none yet, 0 off, 1 on.
 
     void onCardDetected();
     void onClimateRead();
