@@ -23,6 +23,7 @@
 #include "../config/NodeConfig.h"
 #include "DoorPresentation.h"
 #include "NodeIdentity.h"
+#include "NodeRouting.h"
 #include "PresenceLight.h"
 
 /**
@@ -49,18 +50,21 @@ private:
     UltrasonicSensor presenceSensor; ///< HC-SR04 that switches the presence lights on.
     OledDisplay statusDisplay; ///< SSD1306 status display.
 
-    NodeIdentity identity; ///< Device id and pairing code from the chip MAC (before the MQTT client).
+    NodeIdentity identity; ///< Entrance node: device id and pairing code from the chip MAC (before the MQTT client).
+    NodeIdentity roomIdentity; ///< Recreation room node hosted by the same board (`{deviceId}-r`).
     WiFiStationDriver wifiDriver; ///< Wi-Fi link (ModestIoT `WiFiConnectivityDriver`).
     // processQueuedTelemetryData() is const in Device, but publishing mutates the client.
     mutable EdgeMqttGatewayClient edgeGateway; ///< MQTT link with the Edge Gateway.
 
     DoorPresentation doorPresentation; ///< Pure state machine for decision, mode and LED.
     PresenceLight presenceLight; ///< Pure state machine for the presence lights.
+    NodeRouting routing; ///< Which logical node (entrance or room) speaks for the board.
+    LogicalNode enrollmentOwner; ///< Node that opened the current enrollment window.
 
     unsigned long lockOpenedTimestamp; ///< When the lock was last energized.
     unsigned long lockOpenDurationInMilliseconds; ///< How long the current opening lasts.
-    unsigned long lastHeartbeatTimestamp; ///< When the last heartbeat was queued.
-    unsigned long lastAnnounceTimestamp; ///< When the last announce was queued.
+    unsigned long lastHeartbeatTimestamp[LOGICAL_NODE_COUNT]; ///< When the last heartbeat of each node was queued.
+    unsigned long lastAnnounceTimestamp[LOGICAL_NODE_COUNT]; ///< When the last announce of each node was queued.
     bool brokerSessionWasActive; ///< Broker session state on the previous tick (detects a new session).
     unsigned long lastReadingsTimestamp; ///< When periodic readings were last queued.
     unsigned long lastRenderTimestamp; ///< When the display was last refreshed.
@@ -89,9 +93,18 @@ private:
     void updateReadings();
 
     /**
-     * @brief Hands a message to the Device telemetry queue (deleted if the queue is full).
+     * @brief Hands a message to the Device telemetry queue (deleted if the queue is full),
+     * published under the given logical node.
      */
-    void enqueueNodeMessage(NodeMessage* nodeMessage) const;
+    void enqueueNodeMessage(NodeMessage* nodeMessage, LogicalNode origin) const;
+
+    const NodeIdentity& identityOf(LogicalNode node) const;
+
+    /**
+     * @brief Pushes the routing state into the presentation: cards are evaluated only while the
+     * data owner is adopted, and pending pairing codes stay on screen until both are adopted.
+     */
+    void syncRegistration();
 
     /**
      * @brief Sends TURN_ON/TURN_OFF to an LED only when its state must change.

@@ -76,11 +76,17 @@ constexpr unsigned long SPLASH_DURATION_IN_MILLISECONDS = 1500;
 constexpr unsigned long TEMPORARY_MESSAGE_IN_MILLISECONDS = 3000;
 // Periodo del timer de Device: 4 slots (RFID, reloj, DHT, ultrasonico) -> cada uno cada 40 ms
 constexpr unsigned long SAMPLING_INTERVAL_IN_MILLISECONDS = 10;
+// Mensajes en espera de publicarse (2 nodos: 2 announces + 2 heartbeats + 2 lecturas + acks)
+constexpr uint8_t TELEMETRY_QUEUE_LENGTH = 16;
 
 // ---------------- Contrato v1 (gateway local simulado) ----------------
 constexpr const char* DEVICE_ID_OVERRIDE = "esp32-acc-01";
 constexpr const char* DEVICE_MODEL = "door-node";
-constexpr const char* FIRMWARE_VERSION = "v0.6.0-wokwi";
+// La placa actua como dos nodos: la puerta de entrada ({deviceId}) y la sala recreativa
+// ({deviceId}{sufijo}). Mientras la sala esta RESERVADA todo lo que publica la placa sale con el id de la sala.
+constexpr const char* ROOM_NODE_SUFFIX = "-r";
+constexpr const char* ROOM_DEVICE_MODEL = "room-node";
+constexpr const char* FIRMWARE_VERSION = "v0.7.0-wokwi";
 constexpr unsigned long ANNOUNCE_INTERVAL_IN_MILLISECONDS = 60000;
 constexpr unsigned long HEARTBEAT_INTERVAL_IN_MILLISECONDS = 10000;
 constexpr unsigned long MIN_HEARTBEAT_GAP_IN_MILLISECONDS = 1000;

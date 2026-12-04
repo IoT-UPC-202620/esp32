@@ -47,12 +47,14 @@ private:
     static constexpr unsigned long RECONNECT_INTERVAL_IN_MILLISECONDS = 5000; ///< Back-off.
     static constexpr TickType_t MUTEX_TIMEOUT_TICKS = pdMS_TO_TICKS(1000); ///< Publish wait.
 
+    const char* secondaryIdentifier; ///< Second logical node hosted by the board (`nullptr` when single).
     char commandsTopic[TOPIC_BUFFER_SIZE]; ///< `edifika/v1/nodes/{deviceId}/commands`.
+    char secondaryCommandsTopic[TOPIC_BUFFER_SIZE]; ///< Commands topic of the second node ("" when single).
 
-    void composeTopic(char* destination, const char* channel) const;
+    void composeTopic(char* destination, const char* channel, const char* deviceId = nullptr) const;
     void ensureBrokerSessionConnection();
     void onIncomingMessage(const char* topic, const uint8_t* payload, unsigned int length);
-    bool publishOnChannel(const char* channel, const TelemetryPackage& telemetryPayload);
+    bool publishOnChannel(const char* channel, const TelemetryPackage& telemetryPayload, const char* deviceId = nullptr);
 
 public:
     /**
@@ -61,9 +63,12 @@ public:
      * @param brokerHost Broker IP or host name.
      * @param brokerPort Broker port (1883 without TLS).
      * @param deviceId Node identifier used in topics and as MQTT client id.
+     * @param secondaryDeviceId Optional second logical node: its commands are received too and
+     *        tagged with `sourceNode = 1`; messages choose their node with `NodeMessage::setOrigin`.
      */
     EdgeMqttGatewayClient(ConnectivityDriver& transportDriver, Client& networkClient,
-                          const char* brokerHost, uint16_t brokerPort, const char* deviceId);
+                          const char* brokerHost, uint16_t brokerPort, const char* deviceId,
+                          const char* secondaryDeviceId = nullptr);
     ~EdgeMqttGatewayClient() override;
 
     /**
@@ -73,7 +78,7 @@ public:
     void maintainSession();
 
     /**
-     * @brief Publishes a node message on `edifika/v1/nodes/{deviceId}/{channel}`.
+     * @brief Publishes a node message on `edifika/v1/nodes/{origin or deviceId}/{channel}`.
      * @return `true` if the broker accepted the packet.
      */
     bool publish(const NodeMessage& nodeMessage);

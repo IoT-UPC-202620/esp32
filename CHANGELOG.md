@@ -5,6 +5,11 @@ All notable changes to the Edifika ESP32 firmware are documented in this file.
 ## [Unreleased]
 
 ### Added
+- Dual node (v0.7.0): one board acts as two logical nodes. The entrance door keeps the MAC id (`esp32-xxxxxx`) and the recreation room adds the `-r` suffix (`esp32-xxxxxx-r`, model `room-node`, its own pairing code). Both announce, are adopted separately and keep their own heartbeat.
+- While the room is free the entrance publishes cards, readings and enrollment; while the room is RESERVED every outgoing signal goes out under the room id, so the cloud checks cards against the reservation whitelist. Acks go back to the node that received the command, and `rgb` sent to the entrance is rejected (`ack FAILED "no rgb on entrance"`).
+- The HC-SR04 keeps driving the presence lights only: its distance is not published, because the edge reads `ultrasonic` as a water tank level.
+- The OLED shows `Sin registrar` with both pairing codes (`E 1234  S 5678`, `ok` once adopted) until both nodes are adopted.
+- `NodeRouting` pure state machine and host tests (`test/test_node_routing.cpp`).
 - Presence lights: an HC-SR04 (TRIG GPIO32, ECHO GPIO34 through a 1k/2k divider) turns on three white LEDs in parallel, switched by a BC548 on GPIO33. They turn on after 3 consecutive readings under 80 cm, stay on 10 s after the last detection and fade in and out in hardware with `ledcFade` (`DimmableLed`). They work even before the node is adopted.
 - Host tests for the presence logic (`test/test_presence_light.cpp`).
 - Startup flash of the presence lights (wiring check) and `PRESENCE_DEBUG_LOG`, which prints the last distance every second.

@@ -3,7 +3,7 @@
 
 /**
  * @file EdifikaNode.h
- * @brief Nodo Edifika (version Wokwi) compuesto con sensores y actuadores de ModestIoT.
+ * @brief Nodo Edifika (version Wokwi, doble nodo) compuesto con sensores y actuadores de ModestIoT.
  *
  * Igual que el firmware de la placa, salvo:
  *  - pantalla: `LcdStatusDisplay` (CharacterLcdDisplay 20x4) en lugar de la OLED;
@@ -21,6 +21,7 @@
 #include "NodeConfig.h"
 #include "DoorPresentation.h"
 #include "NodeIdentity.h"
+#include "NodeRouting.h"
 #include "PresenceLight.h"
 
 class EdifikaNode : public Device {
@@ -37,16 +38,19 @@ private:
     LcdStatusDisplay statusDisplay;
 
     NodeIdentity identity;
+    NodeIdentity roomIdentity;
     // processQueuedTelemetryData() es const en Device, pero publicar modifica el gateway.
     mutable LocalGateway edgeGateway;
 
     DoorPresentation doorPresentation;
     PresenceLight presenceLight;
+    NodeRouting routing;
+    LogicalNode enrollmentOwner;
 
     unsigned long lockOpenedTimestamp;
     unsigned long lockOpenDurationInMilliseconds;
-    unsigned long lastHeartbeatTimestamp;
-    unsigned long lastAnnounceTimestamp;
+    unsigned long lastHeartbeatTimestamp[LOGICAL_NODE_COUNT];
+    unsigned long lastAnnounceTimestamp[LOGICAL_NODE_COUNT];
     bool brokerSessionWasActive;
     unsigned long lastReadingsTimestamp;
     unsigned long lastRenderTimestamp;
@@ -75,7 +79,9 @@ private:
     void updateHeartbeat(bool sessionActive, bool sessionJustStarted);
     void updateReadings();
 
-    void enqueueNodeMessage(NodeMessage* nodeMessage) const;
+    void enqueueNodeMessage(NodeMessage* nodeMessage, LogicalNode origin) const;
+    const NodeIdentity& identityOf(LogicalNode node) const;
+    void syncRegistration();
     static void switchLed(Led& led, bool turnOn);
 
 public:

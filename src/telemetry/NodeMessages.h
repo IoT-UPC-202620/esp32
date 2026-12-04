@@ -23,6 +23,9 @@
  * @ingroup gateway_module
  */
 class NodeMessage : public TelemetryPackage {
+private:
+    const char* originDeviceId = nullptr; ///< Logical node publishing it (lives in NodeIdentity); null = client default.
+
 protected:
     static constexpr const char* CONTRACT_VERSION = "1"; ///< Value of the `v` field.
 
@@ -38,6 +41,15 @@ public:
      * @return Channel name such as `"readings"` or `"access"`.
      */
     [[nodiscard]] virtual const char* getChannel() const = 0;
+
+    /**
+     * @brief Publishes the message under another logical node of the same board.
+     * @param deviceId Static or long-lived device id; `nullptr` keeps the client default.
+     */
+    void setOrigin(const char* deviceId) { originDeviceId = deviceId; }
+
+    /** @brief Device id the message is published under, or `nullptr` for the client default. */
+    [[nodiscard]] const char* getOrigin() const { return originDeviceId; }
 };
 
 /**

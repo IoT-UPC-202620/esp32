@@ -62,7 +62,8 @@ private:
     uint32_t enrollStartedTimestamp;
     uint32_t enrollDurationInMilliseconds;
     bool registered;               // false until the gateway adopts the node (first `mode`)
-    char unregisteredHeadline[40]; // "Sin registrar" + "Codigo 1234" on two lines
+    char unregisteredHeadline[48]; // "Sin registrar" + "Codigo 1234" on two lines (or the pairing hint)
+    bool pairingHintActive;        // show unregisteredHeadline on the idle screen even when registered
     bool identifying;
     uint32_t identifyStartedTimestamp;
     uint32_t identifyDurationInMilliseconds;
@@ -86,6 +87,10 @@ public:
     // gateway sends the first `mode`, which is the node's signal that it was adopted
     void requireRegistration(const char* pairingCode);
     bool isRegistered() const;
+    // Board hosting several logical nodes: the owner decides whether cards are evaluated
+    // (registered) and which pairing codes are still pending ("" hides the hint). While a
+    // hint is set it replaces the idle dashboard so the admin can read the codes
+    void setRegistration(bool isRegistered, const char* pendingHeadline);
     // Blinks the RGB LED white for a while and beeps so the admin can spot the board;
     // works whether or not the node is adopted
     void onIdentify(uint32_t durationInMilliseconds, uint32_t nowInMilliseconds);
