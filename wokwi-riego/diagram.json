@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "author": "Proyecto de riego - ModestIoT",
+  "editor": "wokwi",
+  "parts": [
+    { "type": "wokwi-esp32-devkit-v1", "id": "esp", "top": 0, "left": 10, "attrs": {} },
+    { "type": "wokwi-potentiometer", "id": "soil1", "top": -140, "left": -195, "attrs": { "value": "150" } },
+    { "type": "wokwi-potentiometer", "id": "soil2", "top": 40, "left": -195, "attrs": { "value": "700" } },
+    { "type": "wokwi-relay-module", "id": "relay1", "top": -135, "left": 260, "attrs": { "transistor": "pnp" } },
+    { "type": "wokwi-relay-module", "id": "relay2", "top": 50, "left": 260, "attrs": { "transistor": "pnp" } },
+    { "type": "wokwi-led", "id": "led1", "top": -30, "left": 410, "attrs": { "color": "blue", "label": "Aspersor 1" } },
+    { "type": "wokwi-led", "id": "led2", "top": 135, "left": 410, "attrs": { "color": "blue", "label": "Aspersor 2" } },
+    { "type": "wokwi-resistor", "id": "r1", "top": -20, "left": 475, "rotate": 90, "attrs": { "value": "1000" } },
+    { "type": "wokwi-resistor", "id": "r2", "top": 145, "left": 475, "rotate": 90, "attrs": { "value": "1000" } }
+  ],
+  "connections": [
+    [ "soil1:VCC", "esp:3V3", "red", [] ],
+    [ "soil1:GND", "esp:GND.1", "black", [] ],
+    [ "soil1:SIG", "esp:D34", "green", [] ],
+    [ "soil2:VCC", "esp:3V3", "red", [] ],
+    [ "soil2:GND", "esp:GND.1", "black", [] ],
+    [ "soil2:SIG", "esp:D35", "green", [] ],
+    [ "relay1:VCC", "esp:VIN", "red", [] ],
+    [ "relay1:GND", "esp:GND.2", "black", [] ],
+    [ "relay1:IN", "esp:D16", "blue", [] ],
+    [ "relay2:VCC", "esp:VIN", "red", [] ],
+    [ "relay2:GND", "esp:GND.2", "black", [] ],
+    [ "relay2:IN", "esp:D17", "blue", [] ],
+    [ "led1:A", "esp:D16", "blue", [] ],
+    [ "led1:C", "r1:1", "black", [] ],
+    [ "r1:2", "esp:GND.2", "black", [] ],
+    [ "led2:A", "esp:D17", "blue", [] ],
+    [ "led2:C", "r2:1", "black", [] ],
+    [ "r2:2", "esp:GND.2", "black", [] ],
+    [ "esp:TX", "$serialMonitor:RX", "", [] ],
+    [ "esp:RX", "$serialMonitor:TX", "", [] ]
+  ],
+  "dependencies": {}
+}
