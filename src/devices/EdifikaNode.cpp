@@ -39,7 +39,8 @@ EdifikaNode::EdifikaNode()
       temporaryMessageActive(false),
       climateAvailable(false),
       lastPresenceLogTimestamp(0),
-      distanceReadingsSinceLog(0)
+      distanceReadingsSinceLog(0),
+      lastReportedLightState(-1)
 {
     temporaryMessageText[0] = '\0';
 }
@@ -434,6 +435,14 @@ void EdifikaNode::updatePresenceLights() {
     if (presenceLights.isActive() != turnOn) {
         presenceLights.handle(turnOn ? DimmableLed::FADE_IN_COMMAND : DimmableLed::FADE_OUT_COMMAND);
         if (!turnOn) Serial.println("Sin presencia: luces apagadas");
+    }
+    // Report the lights state whenever it differs from the last one sent (1 = on, 0 = off): every
+    // change, the state at adoption and the final state after a disconnection. Same rule as the
+    // climate readings: only an adopted node with a broker session reports.
+    int8_t lightState = turnOn ? 1 : 0;
+    if (lightState != lastReportedLightState && doorPresentation.isRegistered() && edgeGateway.isSessionActive()) {
+        enqueueNodeMessage(new SensorReadingMessage("light", static_cast<float>(lightState), "state"));
+        lastReportedLightState = lightState;
     }
     presenceLights.update(now);
     statusDisplay.setPresence(presenceSensor.getDistanceInCentimeters(), turnOn);   // shown on the next dashboard refresh
