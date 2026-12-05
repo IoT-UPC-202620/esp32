@@ -6,7 +6,7 @@ One board, two logical nodes over a single MQTT session, exactly like `NodeRouti
 - room     `esp32-xxxxxx-r` reservable, owns the RGB LED; speaks for the board while RESERVED
 
 Usage:
-    python tools/dual_node_sim.py [--mac 24:6F:28:3C:71:BF] [--host localhost] [--port 1883]
+    python tools/dual_node_sim.py [--mac 24:6F:28:3C:71:BF] [--host localhost] [--port 1883] [--prefix edifika-upc-202620/v1]
 
 Then type at the prompt (or publish the same text on `edifika-sim/<entranceId>/control`):
     tap <UID>       present a card (published as access attempt by the data owner)
@@ -24,7 +24,7 @@ from datetime import datetime, timezone
 
 import paho.mqtt.client as mqtt
 
-PREFIX = "edifika/v1"
+PREFIX = "edifika-upc-202620/v1"  # NodeConfig::MQTT_TOPIC_PREFIX; override with --prefix
 FIRMWARE_VERSION = "v0.7.0"
 ROOM_NODE_SUFFIX = "-r"
 HEARTBEAT_SECONDS = 10
@@ -213,11 +213,14 @@ def handle_line(board: DualNodeBoard, line: str) -> bool:
 
 
 def main() -> None:
+    global PREFIX
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--mac", default="24:6F:28:3C:71:BF")
     parser.add_argument("--host", default="localhost")
     parser.add_argument("--port", type=int, default=1883)
+    parser.add_argument("--prefix", default=PREFIX, help="MQTT topic prefix (must match EDGE_MQTT_TOPIC_PREFIX)")
     args = parser.parse_args()
+    PREFIX = args.prefix
     board = DualNodeBoard(args.mac, args.host, args.port)
     board.run()
     try:
