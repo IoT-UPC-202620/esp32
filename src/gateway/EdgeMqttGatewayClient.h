@@ -48,7 +48,7 @@ private:
     static constexpr TickType_t MUTEX_TIMEOUT_TICKS = pdMS_TO_TICKS(1000); ///< Publish wait.
 
     const char* secondaryIdentifier; ///< Second logical node hosted by the board (`nullptr` when single).
-    char commandsTopic[TOPIC_BUFFER_SIZE]; ///< `edifika/v1/nodes/{deviceId}/commands`.
+    char commandsTopic[TOPIC_BUFFER_SIZE]; ///< `{prefijo}/nodes/{deviceId}/commands`.
     char secondaryCommandsTopic[TOPIC_BUFFER_SIZE]; ///< Commands topic of the second node ("" when single).
 
     void composeTopic(char* destination, const char* channel, const char* deviceId = nullptr) const;

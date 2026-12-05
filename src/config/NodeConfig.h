@@ -86,7 +86,10 @@ constexpr unsigned long SAMPLING_INTERVAL_IN_MILLISECONDS = 10;
 constexpr uint8_t TELEMETRY_QUEUE_LENGTH = 16;
 
 // ---------------- Red (Wi-Fi + MQTT con el Edge Gateway) ----------------
-// Credenciales y broker en Secrets.h. Topicos: edifika/v1/nodes/{deviceId}/{canal}
+// Credenciales y broker en Secrets.h. Topicos: {MQTT_TOPIC_PREFIX}/nodes/{deviceId}/{canal}
+// El prefijo debe coincidir con EDGE_MQTT_TOPIC_PREFIX del Edge Gateway. Es el mismo del nodo de riego
+// de Wokwi, asi el edge de la nube (broker.hivemq.com) recibe a los dos.
+constexpr const char* MQTT_TOPIC_PREFIX = "edifika-upc-202620/v1";
 // Identidad: el deviceId sale de la MAC del chip (esp32-xxxxxx), asi un mismo firmware sirve
 // para todas las placas. Fijarlo solo para una placa registrada antes del descubrimiento.
 constexpr const char* DEVICE_ID_OVERRIDE = "";

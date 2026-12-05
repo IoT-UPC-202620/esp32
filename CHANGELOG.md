@@ -10,6 +10,7 @@ All notable changes to the Edifika ESP32 firmware are documented in this file.
 - The HC-SR04 keeps driving the presence lights only: its distance is not published, because the edge reads `ultrasonic` as a water tank level.
 - The OLED shows `Sin registrar` with both pairing codes (`E 1234  S 5678`, `ok` once adopted) until both nodes are adopted.
 - `NodeRouting` pure state machine and host tests (`test/test_node_routing.cpp`).
+- Presence lights report (v0.7.0): every time the lights switch on or off an adopted node with a broker session publishes a `readings` message with `sensor: "light"`, `value: 1` (on) or `0` (off) and `unit: "state"`, so the cloud can count switch-ons and time on. The node sends the state whenever it differs from the last one reported: every change, the current state right after adoption and the final state after a disconnection.
 - Presence lights: an HC-SR04 (TRIG GPIO32, ECHO GPIO34 through a 1k/2k divider) turns on three white LEDs in parallel, switched by a BC548 on GPIO33. They turn on after 3 consecutive readings under 80 cm, stay on 10 s after the last detection and fade in and out in hardware with `ledcFade` (`DimmableLed`). They work even before the node is adopted.
 - Host tests for the presence logic (`test/test_presence_light.cpp`).
 - Startup flash of the presence lights (wiring check) and `PRESENCE_DEBUG_LOG`, which prints the last distance every second.
